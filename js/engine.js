@@ -1,22 +1,37 @@
 /* Deux Mains — moteur de répétition. Logique pure, sans écran ni son, pour pouvoir la tester seule.
 
-   Trois façons de dérouler une section :
+   Quatre façons de dérouler une section :
      wait    la partition attend : elle n'avance que quand les bonnes notes sont posées
      tempo   en rythme : le temps avance tout seul, chaque note doit tomber dans sa fenêtre
+     follow  sans écoute : le temps avance tout seul, on joue sur son piano et rien n'est jugé
      listen  l'app joue, on écoute */
 (function (root) {
   'use strict';
   const DM = root.DM = root.DM || {};
 
-  // Le parcours d'une section : une main, l'autre, les deux sans tempo, puis en rythme de plus en plus vite.
+  // Le parcours d'une section : une main, l'autre, chacune avec l'app qui joue l'autre,
+  // puis les deux ensemble, sans tempo d'abord, en rythme ensuite, de plus en plus vite.
   DM.PATH = [
-    { key: 'R', hands: 'R', mode: 'wait', label: 'Main droite', sub: 'seule' },
-    { key: 'L', hands: 'L', mode: 'wait', label: 'Main gauche', sub: 'seule' },
+    { key: 'R', hands: 'R', mode: 'wait', slow: 0.6, label: 'Main droite', sub: 'seule' },
+    { key: 'L', hands: 'L', mode: 'wait', slow: 0.6, label: 'Main gauche', sub: 'seule' },
+    { key: 'DR', hands: 'R', mode: 'tempo', speed: 0.6, duo: true, label: 'Duo droite', sub: "l'app joue la gauche" },
+    { key: 'DL', hands: 'L', mode: 'tempo', speed: 0.6, duo: true, label: 'Duo gauche', sub: "l'app joue la droite" },
     { key: 'B0', hands: 'B', mode: 'wait', label: 'Ensemble', sub: 'sans tempo' },
-    { key: 'B1', hands: 'B', mode: 'tempo', speed: 0.5, label: 'En rythme', sub: 'à 50 %' },
-    { key: 'B2', hands: 'B', mode: 'tempo', speed: 0.75, label: 'En rythme', sub: 'à 75 %' },
+    { key: 'B1', hands: 'B', mode: 'tempo', speed: 0.5, label: 'Ensemble', sub: 'à 50 %' },
+    { key: 'B2', hands: 'B', mode: 'tempo', speed: 0.75, label: 'Ensemble', sub: 'à 75 %' },
     { key: 'B3', hands: 'B', mode: 'tempo', speed: 1, label: 'Au tempo', sub: 'à 100 %' }
   ];
+
+  // Le parcours tel qu'il se joue. Quand l'app entend le piano (heard), elle attend et elle juge.
+  // Sinon tout se joue « en suivant » : pas d'étape sans tempo, et les mains seules se font lentement.
+  DM.pathFor = function (heard) {
+    if (heard) return DM.PATH;
+    return DM.PATH.filter(st => st.key !== 'B0').map(st => (
+      st.mode === 'wait'
+        ? Object.assign({}, st, { mode: 'follow', speed: st.slow, sub: 'lentement' })
+        : Object.assign({}, st, { mode: 'follow' })
+    ));
+  };
 
   // Précision à atteindre pour valider une étape.
   DM.PASS = { wait: 0.9, tempo: 0.8 };
@@ -68,17 +83,21 @@
       this.speed = opts.speed || 1;
       this.from = opts.from != null ? opts.from : 0;
       this.to = opts.to != null ? opts.to : piece.totalBeats;
-      this.accompany = !!opts.accompany;       // en rythme : l'app joue l'autre main
+      this.accompany = !!opts.accompany;       // l'app joue l'autre main
+      this.guide = !!opts.guide;               // sans écoute : l'app joue aussi, doucement, la main travaillée
+      this.click = opts.click !== false;       // métronome
+      this.timed = this.mode !== 'wait';       // le temps avance tout seul
       this.bps = piece.bpm * this.speed / 60;  // temps par seconde
       // Tolérance autour de chaque note, en temps : 0,22 s, jamais moins de 0,12 temps.
       this.window = Math.max(0.12, 0.22 * this.bps);
 
       const lead = opts.lead != null ? opts.lead
-        : this.mode === 'tempo' ? piece.beatsPerBar   // une mesure de décompte
+        : (this.mode === 'tempo' || this.mode === 'follow') ? piece.beatsPerBar   // une mesure de décompte
         : this.mode === 'listen' ? 1 : 0;
       this.t = this.from - lead;                // position courante, en temps
 
-      // État de chaque note : out (hors section), ghost (l'autre main), pending, hit, missed.
+      // État de chaque note : out (hors section), ghost (l'autre main), pending, hit, missed,
+      // played (passée, en mode sans écoute : ni juste ni fausse).
       this.state = [];
       this.active = [];
       piece.notes.forEach((n, i) => {
@@ -95,6 +114,7 @@
       this.pressed = {};
       this.stats = { total: this.active.length, hit: 0, missed: 0, wrong: 0 };
       this.scan = 0;                            // première note active pas encore tranchée
+      this.live = [];                           // notes en train de sonner (écoute et sans écoute)
       this.sched = this.t;                      // jusqu'où le son a déjà été programmé
       this.cursor = 0;
       while (this.cursor < piece.notes.length && piece.notes[this.cursor].start < this.from - 1e-6) this.cursor++;
@@ -118,6 +138,16 @@
         this.steps[0].idx.forEach(i => out.push(notes[i]));
         return out;
       }
+      if (this.mode === 'follow') {
+        // La touche reste allumée tant que la note doit être tenue, et s'allume un rien en avance.
+        this.live.forEach(i => out.push(notes[i]));
+        for (let a = this.scan; a < this.active.length; a++) {
+          const n = notes[this.active[a]];
+          if (n.start - this.t > 0.15) break;
+          out.push(n);
+        }
+        return out;
+      }
       for (let a = this.scan; a < this.active.length; a++) {
         const n = notes[this.active[a]];
         if (n.start - this.t > 0.3) break;
@@ -126,15 +156,10 @@
       return out;
     }
 
-    // En écoute : les notes en train de sonner.
+    // Les notes en train de sonner quand c'est l'app qui joue.
     sounding() {
-      const out = [];
       const notes = this.piece.notes;
-      for (let a = 0; a < this.scan; a++) {
-        const n = notes[this.active[a]];
-        if (n.start <= this.t && this.t < n.start + n.dur) out.push(n);
-      }
-      return out;
+      return this.live.map(i => notes[i]);
     }
 
     // Une note de l'autre main, jouée par-dessus : on ne la compte ni juste ni fausse.
@@ -148,7 +173,7 @@
 
     // Renvoie 'good', 'wrong' ou 'free' (ne compte pas).
     noteOn(midi) {
-      if (this.done || this.mode === 'listen') return 'free';
+      if (this.done || this.mode === 'listen' || this.mode === 'follow') return 'free';
 
       if (this.mode === 'wait') {
         const step = this.steps[this.stepIdx];
@@ -219,11 +244,15 @@
 
       this.t += dt * this.bps;
 
-      if (this.mode === 'listen') {
+      if (this.mode === 'listen' || this.mode === 'follow') {
+        const mark = this.mode === 'listen' ? 'hit' : 'played';
         while (this.scan < this.active.length && notes[this.active[this.scan]].start <= this.t) {
-          this.state[this.active[this.scan++]] = 'hit';
-          this.stats.hit++;
+          const i = this.active[this.scan++];
+          this.state[i] = mark;
+          this.live.push(i);
+          if (mark === 'hit') this.stats.hit++;
         }
+        if (this.live.length) this.live = this.live.filter(i => notes[i].start + notes[i].dur > this.t);
         if (this.t >= this.to) this.done = true;
         return;
       }
@@ -248,7 +277,7 @@
       const b = Math.min(this.t + lookahead, this.to);
       if (b <= a) return out;
 
-      if (this.mode === 'tempo') {
+      if ((this.mode === 'tempo' || this.mode === 'follow') && this.click) {
         const bpb = this.piece.beatsPerBar;
         // À tempo très lent, un clic par temps est dur à suivre : on fait aussi entendre les demi-temps, plus doucement.
         const div = this.bps * 60 < 54 ? 2 : 1;
@@ -263,8 +292,13 @@
       while (this.cursor < notes.length && notes[this.cursor].start < b - 1e-9) {
         const i = this.cursor++;
         const st = this.state[i];
-        const play = this.mode === 'listen' ? (st === 'pending' || st === 'hit') : (this.accompany && st === 'ghost');
-        if (play) out.notes.push(notes[i]);
+        if (st === 'out') continue;
+        const mine = st !== 'ghost';
+        const play = this.mode === 'listen' ? mine
+          : this.mode === 'follow' ? (mine ? this.guide : this.accompany)
+          : (this.accompany && !mine);
+        // guide : vrai quand l'app double la main que l'on travaille (à jouer plus doucement).
+        if (play) out.notes.push(Object.assign({ guide: this.mode === 'follow' && mine }, notes[i]));
       }
       this.sched = b;
       return out;
@@ -272,6 +306,9 @@
 
     result() {
       const s = this.stats;
+      if (this.mode === 'follow') {
+        return { mode: 'follow', hands: this.hands, speed: this.speed, total: s.total, score: null, validated: false, seconds: this.elapsed };
+      }
       const denom = this.mode === 'wait' ? s.hit + s.wrong : s.total + s.wrong;
       const score = denom > 0 ? s.hit / denom : 1;
       const pass = DM.PASS[this.mode === 'wait' ? 'wait' : 'tempo'];
