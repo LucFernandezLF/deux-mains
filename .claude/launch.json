@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "deux-mains",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["serveur.js"],
+      "port": 4173
+    }
+  ]
+}

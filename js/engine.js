@@ -1,0 +1,294 @@
+/* Deux Mains — moteur de répétition. Logique pure, sans écran ni son, pour pouvoir la tester seule.
+
+   Trois façons de dérouler une section :
+     wait    la partition attend : elle n'avance que quand les bonnes notes sont posées
+     tempo   en rythme : le temps avance tout seul, chaque note doit tomber dans sa fenêtre
+     listen  l'app joue, on écoute */
+(function (root) {
+  'use strict';
+  const DM = root.DM = root.DM || {};
+
+  // Le parcours d'une section : une main, l'autre, les deux sans tempo, puis en rythme de plus en plus vite.
+  DM.PATH = [
+    { key: 'R', hands: 'R', mode: 'wait', label: 'Main droite', sub: 'seule' },
+    { key: 'L', hands: 'L', mode: 'wait', label: 'Main gauche', sub: 'seule' },
+    { key: 'B0', hands: 'B', mode: 'wait', label: 'Ensemble', sub: 'sans tempo' },
+    { key: 'B1', hands: 'B', mode: 'tempo', speed: 0.5, label: 'En rythme', sub: 'à 50 %' },
+    { key: 'B2', hands: 'B', mode: 'tempo', speed: 0.75, label: 'En rythme', sub: 'à 75 %' },
+    { key: 'B3', hands: 'B', mode: 'tempo', speed: 1, label: 'Au tempo', sub: 'à 100 %' }
+  ];
+
+  // Précision à atteindre pour valider une étape.
+  DM.PASS = { wait: 0.9, tempo: 0.8 };
+
+  // Découpe un morceau en sections de quatre mesures, plus le morceau entier.
+  DM.sectionsFor = function (piece) {
+    const bpb = piece.beatsPerBar;
+    const bars = Math.ceil(piece.totalBeats / bpb - 1e-6);
+    const out = [];
+    if (bars > 6) {
+      for (let b = 0; b < bars;) {
+        let e = Math.min(bars, b + 4);
+        if (bars - e === 1) e = bars;   // pas de section d'une seule mesure en fin de morceau
+        out.push({
+          key: (b + 1) + '-' + e,
+          label: 'Mesures ' + (b + 1) + ' à ' + e,
+          from: b * bpb,
+          to: Math.min(piece.totalBeats, e * bpb)
+        });
+        b = e;
+      }
+    }
+    out.push({ key: 'all', label: bars > 6 ? 'Morceau entier' : 'En entier', from: 0, to: piece.totalBeats });
+    return out;
+  };
+
+  // Regroupe les notes qui partent ensemble : un « pas » = ce qu'il faut poser en même temps.
+  DM.buildSteps = function (notes, indices) {
+    const steps = [];
+    let cur = null;
+    indices.forEach(i => {
+      const n = notes[i];
+      if (!cur || n.start - cur.start > DM.EPS) {
+        cur = { start: n.start, idx: [], midis: [] };
+        steps.push(cur);
+      }
+      cur.idx.push(i);
+      if (cur.midis.indexOf(n.midi) < 0) cur.midis.push(n.midi);
+    });
+    return steps;
+  };
+
+  class Session {
+    constructor(piece, opts) {
+      opts = opts || {};
+      this.piece = piece;
+      this.hands = opts.hands || 'B';          // 'R', 'L' ou 'B' (les deux)
+      this.mode = opts.mode || 'wait';
+      this.speed = opts.speed || 1;
+      this.from = opts.from != null ? opts.from : 0;
+      this.to = opts.to != null ? opts.to : piece.totalBeats;
+      this.accompany = !!opts.accompany;       // en rythme : l'app joue l'autre main
+      this.bps = piece.bpm * this.speed / 60;  // temps par seconde
+      // Tolérance autour de chaque note, en temps : 0,22 s, jamais moins de 0,12 temps.
+      this.window = Math.max(0.12, 0.22 * this.bps);
+
+      const lead = opts.lead != null ? opts.lead
+        : this.mode === 'tempo' ? piece.beatsPerBar   // une mesure de décompte
+        : this.mode === 'listen' ? 1 : 0;
+      this.t = this.from - lead;                // position courante, en temps
+
+      // État de chaque note : out (hors section), ghost (l'autre main), pending, hit, missed.
+      this.state = [];
+      this.active = [];
+      piece.notes.forEach((n, i) => {
+        const inRange = n.start >= this.from - 1e-6 && n.start < this.to - 1e-6;
+        if (!inRange) this.state[i] = 'out';
+        else if (this.hands === 'B' || n.hand === this.hands) {
+          this.state[i] = 'pending';
+          this.active.push(i);
+        } else this.state[i] = 'ghost';
+      });
+
+      this.steps = DM.buildSteps(piece.notes, this.active);
+      this.stepIdx = 0;
+      this.pressed = {};
+      this.stats = { total: this.active.length, hit: 0, missed: 0, wrong: 0 };
+      this.scan = 0;                            // première note active pas encore tranchée
+      this.sched = this.t;                      // jusqu'où le son a déjà été programmé
+      this.cursor = 0;
+      while (this.cursor < piece.notes.length && piece.notes[this.cursor].start < this.from - 1e-6) this.cursor++;
+      this.elapsed = 0;
+      this.done = false;
+      this.finishing = this.mode === 'wait' && this.steps.length === 0;
+    }
+
+    // Les notes à jouer maintenant (pour allumer les touches).
+    expected() {
+      const out = [];
+      const notes = this.piece.notes;
+      if (this.done || this.mode === 'listen') return out;
+      if (this.mode === 'wait') {
+        const step = this.steps[this.stepIdx];
+        if (step) step.idx.forEach(i => out.push(notes[i]));
+        return out;
+      }
+      // Avant le départ et pendant le décompte : les premières notes, pour placer ses mains.
+      if (this.t < this.from - 0.3 && this.steps.length) {
+        this.steps[0].idx.forEach(i => out.push(notes[i]));
+        return out;
+      }
+      for (let a = this.scan; a < this.active.length; a++) {
+        const n = notes[this.active[a]];
+        if (n.start - this.t > 0.3) break;
+        if (this.state[this.active[a]] === 'pending') out.push(n);
+      }
+      return out;
+    }
+
+    // En écoute : les notes en train de sonner.
+    sounding() {
+      const out = [];
+      const notes = this.piece.notes;
+      for (let a = 0; a < this.scan; a++) {
+        const n = notes[this.active[a]];
+        if (n.start <= this.t && this.t < n.start + n.dur) out.push(n);
+      }
+      return out;
+    }
+
+    // Une note de l'autre main, jouée par-dessus : on ne la compte ni juste ni fausse.
+    _ghostNear(midi, t, tol) {
+      const notes = this.piece.notes;
+      for (let i = 0; i < notes.length; i++) {
+        if (this.state[i] === 'ghost' && notes[i].midi === midi && Math.abs(notes[i].start - t) <= tol) return true;
+      }
+      return false;
+    }
+
+    // Renvoie 'good', 'wrong' ou 'free' (ne compte pas).
+    noteOn(midi) {
+      if (this.done || this.mode === 'listen') return 'free';
+
+      if (this.mode === 'wait') {
+        const step = this.steps[this.stepIdx];
+        if (!step) return 'free';
+        if (step.midis.indexOf(midi) >= 0) {
+          this.pressed[midi] = true;
+          if (step.midis.every(m => this.pressed[m])) this._completeStep();
+          return 'good';
+        }
+        if (this._ghostNear(midi, step.start, 1)) return 'free';
+        this.stats.wrong++;
+        return 'wrong';
+      }
+
+      const notes = this.piece.notes;
+      let best = -1;
+      let bestD = Infinity;
+      for (let a = this.scan; a < this.active.length; a++) {
+        const i = this.active[a];
+        const n = notes[i];
+        if (n.start - this.t > this.window) break;
+        if (this.state[i] !== 'pending' || n.midi !== midi) continue;
+        const d = Math.abs(n.start - this.t);
+        if (d <= this.window && d < bestD) {
+          best = i;
+          bestD = d;
+        }
+      }
+      if (best >= 0) {
+        this.state[best] = 'hit';
+        this.stats.hit++;
+        return 'good';
+      }
+      if (this.t < this.from - this.window) return 'free';       // pendant le décompte
+      if (this._ghostNear(midi, this.t, this.window)) return 'free';
+      this.stats.wrong++;
+      return 'wrong';
+    }
+
+    // En mode attente, les notes d'un même pas doivent être tenues ensemble.
+    noteOff(midi) {
+      delete this.pressed[midi];
+    }
+
+    _completeStep() {
+      const step = this.steps[this.stepIdx];
+      step.idx.forEach(i => { this.state[i] = 'hit'; });
+      this.stats.hit += step.idx.length;
+      this.stepIdx++;
+      this.pressed = {};
+      if (this.stepIdx >= this.steps.length) this.finishing = true;
+    }
+
+    // Fait avancer la séance de dt secondes.
+    tick(dt) {
+      if (this.done) return;
+      this.elapsed += dt;
+      const notes = this.piece.notes;
+
+      if (this.mode === 'wait') {
+        const step = this.steps[this.stepIdx];
+        const target = this.finishing || !step ? this.to : step.start;
+        const diff = target - this.t;
+        this.t = Math.abs(diff) < 0.003 ? target : this.t + diff * Math.min(1, dt * 12);
+        if (this.finishing && this.t === this.to) this.done = true;
+        return;
+      }
+
+      this.t += dt * this.bps;
+
+      if (this.mode === 'listen') {
+        while (this.scan < this.active.length && notes[this.active[this.scan]].start <= this.t) {
+          this.state[this.active[this.scan++]] = 'hit';
+          this.stats.hit++;
+        }
+        if (this.t >= this.to) this.done = true;
+        return;
+      }
+
+      while (this.scan < this.active.length) {
+        const i = this.active[this.scan];
+        if (notes[i].start >= this.t - this.window) break;
+        if (this.state[i] === 'pending') {
+          this.state[i] = 'missed';
+          this.stats.missed++;
+        }
+        this.scan++;
+      }
+      if (this.t >= this.to + this.window) this.done = true;
+    }
+
+    // Ce qu'il faut faire sonner d'ici « lookahead » temps : clics du métronome et notes jouées par l'app.
+    audioEvents(lookahead) {
+      const out = { clicks: [], notes: [] };
+      if (this.mode === 'wait' || this.done) return out;
+      const a = this.sched;
+      const b = Math.min(this.t + lookahead, this.to);
+      if (b <= a) return out;
+
+      if (this.mode === 'tempo') {
+        const bpb = this.piece.beatsPerBar;
+        // À tempo très lent, un clic par temps est dur à suivre : on fait aussi entendre les demi-temps, plus doucement.
+        const div = this.bps * 60 < 54 ? 2 : 1;
+        for (let k = Math.ceil(a * div - 1e-9) || 0; k < b * div - 1e-9; k++) {
+          const beat = k / div;
+          const onBeat = k % div === 0;
+          out.clicks.push({ beat: beat, accent: onBeat && (((beat - this.from) % bpb) + bpb) % bpb === 0, soft: !onBeat });
+        }
+      }
+
+      const notes = this.piece.notes;
+      while (this.cursor < notes.length && notes[this.cursor].start < b - 1e-9) {
+        const i = this.cursor++;
+        const st = this.state[i];
+        const play = this.mode === 'listen' ? (st === 'pending' || st === 'hit') : (this.accompany && st === 'ghost');
+        if (play) out.notes.push(notes[i]);
+      }
+      this.sched = b;
+      return out;
+    }
+
+    result() {
+      const s = this.stats;
+      const denom = this.mode === 'wait' ? s.hit + s.wrong : s.total + s.wrong;
+      const score = denom > 0 ? s.hit / denom : 1;
+      const pass = DM.PASS[this.mode === 'wait' ? 'wait' : 'tempo'];
+      return {
+        mode: this.mode,
+        hands: this.hands,
+        speed: this.speed,
+        total: s.total,
+        hit: s.hit,
+        missed: s.missed,
+        wrong: s.wrong,
+        score: score,
+        validated: this.done && s.total > 0 && score >= pass,
+        seconds: this.elapsed
+      };
+    }
+  }
+
+  DM.Session = Session;
+})(typeof window !== 'undefined' ? window : globalThis);
