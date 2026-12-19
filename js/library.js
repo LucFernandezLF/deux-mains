@@ -97,6 +97,7 @@
     };
     if (def.beatUnit) piece.beatUnit = def.beatUnit;     // 8 quand le temps est la croche (3/8, 6/8)
     if (def.fifths != null) piece.fifths = def.fifths;   // armure : +1 = un dièse, -1 = un bémol
+    if (def.pickup) piece.pickup = true;                  // le morceau commence par une levée (voir DM.sectionsFor)
     return DM.finalizePiece(piece);
   };
 
@@ -305,6 +306,58 @@
   const ELISE_LA = 'A2:0.5@5 E3@2 A3@1 r:1.5';
   const ELISE_MI = 'E2:0.5@5 E3@1 G#3@2 r:1.5';
 
+  // Les trois accords de l'exercice « Accords à gauche », sur une mesure à quatre temps.
+  const DO4 = '[C3 E3 G3]:4@531';
+  const FA4 = '[C3 F3 A3]:4@521';
+  const SOL74 = '[B2 F3 G3]:4@521';
+  const DO_SOL7 = '[C3 E3 G3]:2@531 [B2 F3 G3]@521';
+
+  const FONT_A = 'C4:2@1 C4:1@1 E4@3 | E4@3 D4@2 E4@3 C4@1 | C4:2@1 C4:1@1 E4@3 | E4@3 D4@2 E4:2@3';
+  const FONT_B = 'E4:2@3 E4:1@3 D4@2 | C4@1 E4@3 G4@5 E4@3 | G4:2@5 G4:1@5 E4@3 | C4@1 E4@3 D4:2@2';
+  const FONT_C = 'C4:2@1 C4:1@1 E4@3 | E4@3 D4:0.5@2 C4@1 E4:1@3 C4@1 | E4:2@3 E4:1@3 D4:0.5@2 C4@1 | E4:1@3 D4@2 C4:2@1';
+
+  const LARGO_1 = 'E4:1.5@3 G4:0.5@5 G4:2@5 | E4:1.5@3 D4:0.5@2 C4:2@1';
+  const LARGO_FIN = LARGO_1 + ' | D4:1@2 E4@3 D4:1.5@2 C4:0.5@1 | C4:4@1';
+  const LARGO_B = 'A4:1.5@2 C5:0.5@4 C5:2@4 | B4:1.5@3 G4:0.5@1 A4:2@2 | A4:1.5@2 C5:0.5@4 B4:1.5@3 G4:0.5@1 | A4:4@2';
+  const LARGO_DO = '[C3 G3]:4@51';
+  const LARGO_SOL = '[B2 G3]:4@51';
+  const LARGO_B_LEFT = '[A2 E3]:4@51 | [G2 E3]:2@51 [A2 E3]@51 | [A2 E3]:2@51 [G2 E3]@51 | [A2 E3]:4@51';
+
+  const VALSE_DO = 'C3:1@5 [E3 G3]:2@31';
+  const VALSE_FA = 'C3:1@5 [F3 A3]:2@21';
+  const VALSE_SOL7 = 'B2:1@5 [F3 G3]:2@21';
+
+  const SUZ_1 = 'E4:1@3 G4@4 G4:1.5@4 A4:0.5@5 | G4:1@4 E4@3 C4:1.5@1 D4:0.5@2';
+  const SUZ_FIN = SUZ_1 + ' | E4:1@3 E4@3 D4@2 D4@2 | C4:4@1';
+
+  const ANGES_V = 'E4:1@3 E4@3 E4@3 G4@5 | G4:1.5@5 F4:0.5@4 E4:2@3 | E4:1@3 D4@2 E4@3 G4@5 | E4:1.5@3 D4:0.5@2 C4:2@1';
+  const ANGES_R = 'G4:2@4 A4:0.5@5 G4@4 F4@3 E4@2 | F4:2@3 G4:0.5@4 F4@3 E4@2 D4@1 | E4:2@3 F4:0.5@4 E4@3 D4@2 C4@1 | ' +
+    'D4:1.5@2 G3:0.5@1 G3:2@1 | C4:1@1 D4@2 E4@3 F4@4 | E4:2@3 D4@2';
+  const ANGES_V_LEFT = 'C3:2@5 G3@1 | E3@3 C3@5 | C3@5 G3@1 | G3@1 C3@5';
+  const ANGES_R_LEFT = 'C3:4@5 | D3@4 | E3@3 | D3@4 | C3@5 | G3@1';
+
+  const CANCAN = 'C4:2@1 D4:0.5@2 F4@4 E4@3 D4@2 | G4:1@4 G4@4 G4:0.5@4 A4@5 E4@2 F4@3 | ' +
+    'D4:1@1 D4@1 D4:0.5@1 F4@3 E4@2 D4@1 | C4@1 C5@5 B4@4 A4@3 G4@2 F4@1 E4@3 D4@2';
+  const CANCAN_LEFT = 'C3:2@5 G3@1 | C3@5 G3@1 | D3@4 G3@1 | C3@5 G3@1';
+
+  const GREEN_1 = 'C5:2@2 D5:1@3 | E5:1.5@4 F#5:0.5@5 E5:1@4 | D5:2@5 B4:1@3 | G4:1.5@1 A4:0.5@2 B4:1@3';
+  const GREEN_2 = 'C5:2@5 A4:1@3 | A4:1.5@3 G#4:0.5@2 A4:1@3 | B4:2@4 G#4:1@2';
+  const GREEN_3 = 'G5:3@5 | G5:1.5@5 F#5:0.5@4 E5:1@3 | D5:2@5 B4:1@3 | G4:1.5@1 A4:0.5@2 B4:1@3';
+  const GREEN_FIN = 'C5:1.5@5 B4:0.5@4 A4:1@3 | G#4:1.5@2 F#4:0.5@1 G#4:1@2 | A4:6@3';
+  const GREEN_LA = 'A2:1@5 E3:2@1';
+  const GREEN_SOL = 'G2:1@5 D3:2@1';
+  const GREEN_MI = 'E3:1@5 B3:2@1';
+  const GREEN_DO = 'C3:1@5 G3:2@1';
+  const GREEN_END = '[A2 E3]:3@51';
+
+  const MATIN = 'G4:1@4 E4@3 D4@2 C4@1 D4@2 E4@3 | G4@4 E4@3 D4@2 C4@1 D4:0.5@2 E4@3 D4@2 E4@3 | ' +
+    'G4:1@4 E4@3 G4@4 A4@5 E4@3 A4@5 | G4@4 E4@3 D4@2 C4:3@1';
+
+  const GYM_SOL = 'G2:1@5 [B3 D4 F#4]:2@531';
+  const GYM_RE = 'D2:1@5 [A3 C#4 F#4]:2@531';
+  const GYM_SOL_2 = 'G2:1@5 [B3 D4]:2@53';
+  const GYM_RE_2 = 'D2:1@5 [A3 C#4]:2@53';
+
   const PIECES = [
     {
       id: 'ode-joie', title: 'Ode à la joie', composer: 'Beethoven', level: 1, bpm: 100,
@@ -330,6 +383,14 @@
       left: LUNE_A_LEFT + ' | ' + LUNE_A_LEFT + ' | D3:4@1 | D3@1 | G2@5 | G2@5 | ' + LUNE_A_LEFT
     },
     {
+      id: 'claire-fontaine', title: 'À la claire fontaine', composer: 'Traditionnel', level: 1, bpm: 92,
+      tip: 'La main droite ne quitte pas la position de do. Dans le refrain, deux temps se partagent en deux croches : compte « 2 et », puis « 4 et ».',
+      gesture: 'La main droite lie ses notes comme une voix qui chante ; la gauche pose les siennes sans appuyer.',
+      right: FONT_A + ' | ' + FONT_B + ' | ' + FONT_C,
+      left: 'C3:4@5 | C3:2@5 G3@1 | C3:4@5 | G3:2@1 C3@5 | C3:4@5 | C3:2@5 E3@3 | C3:4@5 | C3:2@5 G3@1 | ' +
+        'C3:4@5 | C3:2@5 G3@1 | C3:4@5 | C3:1@5 G3@1 C3:2@5'
+    },
+    {
       id: 'frere-jacques', title: 'Frère Jacques en canon', composer: 'Traditionnel', level: 2, bpm: 96,
       tip: 'La gauche rejoue la mélodie deux mesures après la droite : un vrai test d\'indépendance.',
       right: 'C5:1@1 D5@2 E5@3 C5@1 | C5@1 D5@2 E5@3 C5@1 | E5@3 F5@4 G5:2@5 | E5:1@3 F5@4 G5:2@5 | ' +
@@ -340,12 +401,32 @@
         'C3@2 G2@5 C3:2@2 | C3:1@2 G2@5 C3:2@2'
     },
     {
+      id: 'nouveau-monde', title: 'Largo du Nouveau Monde', composer: 'Dvořák (le thème)', level: 2, bpm: 60,
+      tip: 'Lent et chantant. La noire pointée dure un temps et demi : la croche qui suit tombe sur le « et ». Au milieu, pendant la ronde, la main droite monte de quatre touches et la gauche descend de deux ; elles reviennent à la fin.',
+      gesture: 'Notes longues : garde la touche enfoncée jusqu\'au bout de sa durée, le poignet souple.',
+      right: LARGO_1 + ' | D4:1.5@2 E4:0.5@3 G4:1.5@5 E4:0.5@3 | D4:4@2 | ' + LARGO_FIN + ' | ' +
+        LARGO_B + ' | ' + LARGO_B + ' | ' + LARGO_FIN,
+      left: [LARGO_DO, LARGO_DO, LARGO_SOL, LARGO_SOL, LARGO_DO, LARGO_DO, LARGO_SOL, LARGO_DO].join(' | ') + ' | ' +
+        LARGO_B_LEFT + ' | ' + LARGO_B_LEFT + ' | ' + [LARGO_DO, LARGO_DO, LARGO_SOL, LARGO_DO].join(' | ')
+    },
+    {
       id: 'canon-pachelbel', title: 'Canon', composer: 'D\'après Pachelbel', level: 2, bpm: 60,
       tip: 'La gauche répète toujours les mêmes huit notes : apprends-la par cœur d\'abord. La droite change de place toutes les deux mesures, puis à chaque mesure.',
       gesture: 'Notes longues : enfonce la touche jusqu\'au fond, puis relâche le poids du bras sans lâcher la touche.',
       right: 'E5:2@5 D5@4 | C5@3 B4@2 | A4@3 G4@2 | A4@3 B4@4 | C5@5 B4@4 | A4@3 G4@2 | F4@3 E4@2 | F4@3 D4@1 | ' +
         'E5:1@5 C5@3 D5@4 B4@2 | C5@5 A4@3 B4@4 G4@2 | A4@5 F4@3 G4@4 E4@2 | F4@1 A4@3 G4@2 B4@4 | C5:4@5',
       left: CANON_LEFT + ' | ' + CANON_LEFT + ' | ' + CANON_LEFT + ' | [C3 G3]:4@51'
+    },
+    {
+      id: 'berceuse-brahms', title: 'Berceuse', composer: 'Brahms', level: 2, bpm: 80, beatsPerBar: 3, pickup: true,
+      tip: 'Trois temps par mesure, comme une valse lente : la gauche pose une basse, puis deux notes ensemble. Le morceau commence par une levée : deux croches avant le premier temps.',
+      gesture: 'À partir de la mesure 9, la main droite s\'ouvre d\'un do à l\'autre : pouce en bas, petit doigt en haut. Ouvre-la sans la crisper, comme dans l\'arpège de do.',
+      right: 'r:2 E4:0.5@1 E4@1 | G4:1.5@2 E4:0.5@1 E4:1@1 | G4:2@2 E4:0.5@1 G4@2 | C5:1@5 B4:1.5@4 A4:0.5@3 | A4:1@3 G4@2 D4:0.5@1 E4@2 | ' +
+        'F4:1@3 D4@1 D4:0.5@1 E4@2 | F4:2@3 D4:0.5@1 F4@3 | B4@4 A4@3 G4:1@2 B4@4 | C5:2@5 C4:0.5@1 C4@1 | ' +
+        'C5:2@5 A4:0.5@4 F4@2 | G4:2@3 E4:0.5@2 C4@1 | F4:1@2 G4@3 A4@4 | G4:2@3 C4:0.5@1 C4@1 | ' +
+        'C5:2@5 A4:0.5@4 F4@2 | G4:2@3 E4:0.5@2 C4@1 | F4:1@4 E4@3 D4@2 | C4:3@1',
+      left: 'r:3 | ' + [VALSE_DO, VALSE_DO, VALSE_DO, VALSE_SOL7, VALSE_SOL7, VALSE_SOL7, VALSE_SOL7, VALSE_DO,
+        VALSE_FA, VALSE_DO, VALSE_SOL7, VALSE_DO, VALSE_FA, VALSE_DO, VALSE_SOL7].join(' | ') + ' | [C3 E3 G3]:3@531'
     },
     {
       id: 'douce-nuit', title: 'Douce nuit', composer: 'Franz Gruber', level: 3, bpm: 84, beatsPerBar: 3,
@@ -358,6 +439,14 @@
         ' | [C3 E3 G3]:6@531'
     },
     {
+      id: 'oh-susanna', title: 'Oh! Susanna', composer: 'Stephen Foster', level: 2, bpm: 104, pickup: true,
+      tip: 'La main droite s\'ouvre sur cinq touches qui ne se suivent pas : do, ré, mi, puis sol et la. Au refrain (mesure 10), le majeur passe sur le fa et l\'index sur le mi.',
+      gesture: 'Les accords de la gauche durent toute la mesure : pose-les, puis laisse la droite danser par-dessus.',
+      right: 'r:3 C4:0.5@1 D4@2 | ' + SUZ_1 + ' | E4:1@3 E4@3 D4@2 C4@1 | D4:3@2 C4:0.5@1 D4@2 | ' + SUZ_FIN + ' | ' +
+        'F4:2@3 F4@3 | A4:1@5 A4:2@5 A4:1@5 | G4@4 G4@4 E4@2 C4@1 | D4:3@2 C4:0.5@1 D4@2 | ' + SUZ_FIN,
+      left: 'r:4 | ' + [DO4, DO4, DO4, SOL74, DO4, DO4, DO_SOL7, DO4, FA4, FA4, DO4, SOL74, DO4, DO4, DO_SOL7, DO4].join(' | ')
+    },
+    {
       id: 'vive-le-vent', title: 'Vive le vent', composer: 'James Pierpont (Jingle Bells)', level: 2, bpm: 108,
       tip: 'La droite reste en position de do. Mesure 3 : une note longue, puis une courte glissée juste avant la mesure suivante.',
       gesture: 'Garde le poignet souple sur les notes répétées : c\'est le doigt qui rebondit, pas le bras.',
@@ -365,6 +454,32 @@
         VENT_A + ' | ' + VENT_B + ' | G4:1@5 G4@5 F4@4 D4@2 | C4:4@1',
       left: [VENT_DO, VENT_DO, VENT_DO, VENT_DO, 'F3:4@2', 'F3:1@2 E3:3@3', 'D3:4@4', 'G3:4@1',
         VENT_DO, VENT_DO, VENT_DO, VENT_DO, 'F3:4@2', 'F3:1@2 E3:3@3', 'G3:4@1', VENT_DO].join(' | ')
+    },
+    {
+      id: 'anges-campagnes', title: 'Les anges dans nos campagnes', composer: 'Noël traditionnel', level: 2, bpm: 100,
+      tip: 'Le couplet tient dans la position de do. Au refrain (mesure 9), la main droite monte d\'une touche pour dérouler ses croches, puis redescend ; mesure 12, le pouce va chercher le sol grave.',
+      gesture: 'Les croches du refrain coulent d\'un seul geste : ne tape pas chaque note, laisse les doigts se suivre.',
+      right: ANGES_V + ' | ' + ANGES_V + ' | ' + ANGES_R + ' | ' + ANGES_R + ' | C4:4@1',
+      left: ANGES_V_LEFT + ' | ' + ANGES_V_LEFT + ' | ' + ANGES_R_LEFT + ' | ' + ANGES_R_LEFT + ' | [C3 G3]:4@51'
+    },
+    {
+      id: 'cancan', title: 'Cancan', composer: 'Offenbach (Orphée aux Enfers)', level: 2, bpm: 104,
+      tip: 'Mesure 4 : la gamme de do qui descend, avec le majeur qui enjambe le pouce après le fa. Travaille cette mesure seule, lentement, avant le reste.',
+      gesture: 'Notes répétées : le doigt reste près de la touche et rebondit, le poignet ne se crispe pas.',
+      right: CANCAN + ' | ' + CANCAN + ' | C4:2@1 r:2',
+      left: CANCAN_LEFT + ' | ' + CANCAN_LEFT + ' | [C3 E3 G3]:2@531 r:2'
+    },
+    {
+      id: 'greensleeves', title: 'Greensleeves', composer: 'Traditionnel anglais', level: 3, bpm: 96, beatsPerBar: 3, pickup: true,
+      tip: 'En la mineur, avec deux touches noires qui vont et viennent : fa dièse et sol dièse. La main droite change de place à chaque phrase : repère la main fantôme avant de partir.',
+      gesture: 'Noire pointée, croche, noire : laisse la première durer, la croche est légère et mène à la note suivante.',
+      right: 'r:2 A4:1@1 | ' + GREEN_1 + ' | ' + GREEN_2 + ' | E4:2@1 A4:1@1 | ' + GREEN_1 + ' | ' + GREEN_FIN + ' | ' +
+        GREEN_3 + ' | ' + GREEN_2 + ' | E4:3@1 | ' + GREEN_3 + ' | ' + GREEN_FIN,
+      left: 'r:3 | ' + [
+        GREEN_LA, GREEN_LA, GREEN_SOL, GREEN_SOL, GREEN_LA, GREEN_LA, GREEN_MI, GREEN_MI,
+        GREEN_LA, GREEN_LA, GREEN_SOL, GREEN_SOL, GREEN_LA, GREEN_MI, GREEN_LA, GREEN_END,
+        GREEN_DO, GREEN_DO, GREEN_SOL, GREEN_SOL, GREEN_LA, GREEN_LA, GREEN_MI, GREEN_MI,
+        GREEN_DO, GREEN_DO, GREEN_SOL, GREEN_SOL, GREEN_LA, GREEN_MI, GREEN_LA, GREEN_END].join(' | ')
     },
     {
       id: 'menuet-sol', title: 'Menuet en sol', composer: 'Christian Petzold', level: 3, bpm: 96, beatsPerBar: 3, fifths: 1,
@@ -376,6 +491,13 @@
         MENUET_A_LEFT + ' | D4:1@1 D3:2@5 | G3:3@2'
     },
     {
+      id: 'au-matin', title: 'Au matin', composer: 'Grieg (Peer Gynt)', level: 2, bpm: 132, beatsPerBar: 6, beatUnit: 8,
+      tip: 'Mesure à 6/8 : six croches par mesure, groupées par trois. Compte « 1 2 3 4 5 6 » en appuyant un peu sur 1 et 4. La main droite reste ouverte sur do, ré, mi, sol, la.',
+      gesture: 'Mesure 2, quatre doubles croches très légères : l\'index et le majeur alternent, la main ne bouge pas.',
+      right: MATIN + ' | ' + MATIN,
+      left: '[C3 G3]:6@51 | [C3 G3]@51 | [C3 A3]@51 | [C3 G3]@51 | C3:3@5 G3@1 | C3@5 G3@1 | C3@5 A3@1 | [C3 G3]:6@51'
+    },
+    {
       id: 'prelude-do', title: 'Prélude en do majeur', composer: 'J.-S. Bach (début)', level: 2, bpm: 56,
       tip: 'Les mains se relaient sans jamais jouer ensemble : deux notes à gauche, trois à droite.',
       right: bachBar('G4', 'C5', 'E5', '135') + ' | ' + bachBar('A4', 'D5', 'F5', '135') + ' | ' +
@@ -384,6 +506,21 @@
         'C4:2@2 C4@2 | C4@2 C4@2 | B3@2 B3@2 | C4@2 C4@2 | [C4 E4]:4@21',
         bachHold('E4') + ' | ' + bachHold('D4') + ' | ' + bachHold('D4') + ' | ' + bachHold('E4') + ' | r:4'
       ]
+    },
+    {
+      id: 'sonate-facile', title: 'Sonate facile', composer: 'Mozart (début, K. 545)', level: 3, bpm: 96,
+      tip: 'La basse d\'Alberti dans son morceau le plus célèbre. Ici la main gauche joue une octave plus bas que l\'original, pour rester lisible en clé de fa.',
+      gesture: 'La gauche murmure, la droite chante : joue l\'accompagnement deux fois moins fort que la mélodie.',
+      right: 'C5:2@1 E5:1@3 G5@5 | B4:1.5@1 C5:0.25@2 D5@3 C5:1@2 r | A5:2@4 G5:1@3 C6@5 | G5@4 F5:0.5@3 E5:0.25@2 F5@3 E5:1@2 r',
+      left: 'C3:0.5@5 G3@1 E3@3 G3@1 C3@5 G3@1 E3@3 G3@1 | D3@4 G3@1 F3@2 G3@1 C3@5 G3@1 E3@3 G3@1 | ' +
+        'C3@5 A3@1 F3@2 A3@1 C3@5 G3@1 E3@3 G3@1 | B2@5 G3@1 D3@3 G3@1 C3@5 G3@1 E3@3 G3@1'
+    },
+    {
+      id: 'gymnopedie-1', title: 'Gymnopédie n° 1', composer: 'Erik Satie (début)', level: 3, bpm: 72, beatsPerBar: 3, fifths: 2,
+      tip: 'La main gauche fait le grand écart : une basse grave au premier temps, puis un accord au milieu du clavier. Regarde la touche d\'arrivée avant de sauter. Deux dièses à la clé : fa et do.',
+      gesture: 'Déplace la main d\'un geste rond et calme : à ce tempo, tu as le temps. La basse est douce, l\'accord encore plus.',
+      right: 'r:3 | r | r | r | r:1 F#5@2 A5@4 | G5@3 F#5@2 C#5@1 | B4@3 C#5@4 D5@5 | A4:3@2 | F#4:12@1',
+      left: [GYM_SOL, GYM_RE, GYM_SOL, GYM_RE, GYM_SOL, GYM_RE, GYM_SOL, GYM_RE, GYM_SOL_2, GYM_RE_2, GYM_SOL_2, GYM_RE_2].join(' | ')
     },
     {
       id: 'lettre-elise', title: 'Lettre à Élise', composer: 'Beethoven (le thème)', level: 3, bpm: 120, beatsPerBar: 3, beatUnit: 8,

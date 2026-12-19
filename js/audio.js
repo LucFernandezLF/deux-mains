@@ -1,5 +1,5 @@
-/* Deux Mains — son : métronome, petit synthé pour les touches à l'écran et pour « Écouter ».
-   Quand le piano est branché, « Écouter » peut aussi le faire jouer lui-même (sortie MIDI). */
+/* Deux Mains — son : métronome, petit synthé pour les touches à l'écran, pour « Écouter » et pour l'aperçu
+   des morceaux. Quand le piano est branché, « Écouter » et l'aperçu peuvent le faire jouer lui-même (sortie MIDI). */
 (function (root) {
   'use strict';
   const DM = root.DM = root.DM || {};
@@ -58,6 +58,59 @@
       voice(midi, t0, vel).release(t0 + Math.max(0.08, dur));
     },
 
+    // Un lot de notes programmées que l'on peut faire taire d'un coup : l'aperçu d'un morceau.
+    // Les heures (« at ») se lisent sur l'horloge du lot, now(), en secondes.
+    group() {
+      const piano = audio.onPiano();
+      const ctx = audio.ctx;
+      let bus = null;
+      let queued = [];       // au piano : ce qui est parti ou en file, { midi, on, off } en millisecondes
+      if (!piano && ctx) {
+        bus = ctx.createGain();
+        bus.connect(audio.master);
+      }
+      const send = (msg, at) => DM.input.outputs.forEach(port => {
+        try { port.send(msg, at); } catch (e) { /* port débranché entre-temps */ }
+      });
+      return {
+        piano: piano,
+        ready: piano || !!ctx,
+        now() { return piano ? root.performance.now() / 1000 : ctx.currentTime; },
+        // Faux tant que le navigateur garde le son en veille (avant le premier geste, par exemple).
+        running() { return piano || ctx.state === 'running'; },
+
+        play(midi, at, dur, vel) {
+          if (piano) {
+            const on = at * 1000;
+            const off = on + Math.max(40, dur * 1000 - 30);
+            send([0x90, midi, Math.round(DM.clamp(vel, 0.1, 1) * 100)], on);
+            send([0x80, midi, 0], off);
+            queued.push({ midi: midi, on: on, off: off });
+            return;
+          }
+          if (bus) voice(midi, at, vel, bus).release(at + Math.max(0.08, dur));
+        },
+
+        stop() {
+          if (piano) {
+            // Une note déjà partie est relâchée tout de suite ; une note encore en file, dès son départ.
+            const now = root.performance.now();
+            queued.forEach(q => {
+              if (q.off > now) send([0x80, q.midi, 0], q.on > now ? q.on + 20 : now);
+            });
+            queued = [];
+            return;
+          }
+          if (!bus) return;
+          const b = bus;
+          bus = null;
+          b.gain.cancelScheduledValues(ctx.currentTime);
+          b.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+          root.setTimeout(() => { try { b.disconnect(); } catch (e) { /* déjà débranché */ } }, 400);
+        }
+      };
+    },
+
     liveOn(midi, vel) {
       if (!audio.ctx || live[midi]) return;
       live[midi] = voice(midi, audio.ctx.currentTime, (vel == null ? 90 : vel) / 127);
@@ -89,7 +142,8 @@
   };
 
   // Une voix : attaque franche puis extinction lente, comme une corde frappée.
-  function voice(midi, t0, vel) {
+  // « out » : où la brancher (la sortie générale, sauf pour un lot de notes).
+  function voice(midi, t0, vel, out) {
     const ctx = audio.ctx;
     const f = 440 * Math.pow(2, (midi - 69) / 12);
     const env = ctx.createGain();
@@ -114,7 +168,7 @@
     g2.connect(env);
     env.connect(lp);
     lp.connect(rel);
-    rel.connect(audio.master);
+    rel.connect(out || audio.master);
 
     const peak = 0.5 * (0.35 + 0.65 * DM.clamp(vel, 0, 1));
     env.gain.setValueAtTime(0.0001, t0);

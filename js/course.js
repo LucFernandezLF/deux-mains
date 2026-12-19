@@ -27,27 +27,27 @@
     {
       id: 'c3', title: 'Chacun son tour',
       goal: 'Les mains se relaient, échangent leurs rôles et changent de place.',
-      items: [M('ex-chacun-son-tour'), L('G9'), L('S8'), M('ex-gauche-marche'), M('clair-lune'), L('S9'), M('frere-jacques')]
+      items: [M('ex-chacun-son-tour'), L('G9'), L('S8'), M('ex-gauche-marche'), M('clair-lune'), L('S9'), M('claire-fontaine'), M('frere-jacques')]
     },
     {
       id: 'c4', title: 'Les accords',
       goal: 'Accompagner une mélodie avec des accords, sans regarder la main gauche.',
-      items: [L('S10'), L('S11'), L('G7'), M('ex-accords'), M('tech-arpege-do'), M('canon-pachelbel'), M('douce-nuit')]
+      items: [L('S10'), L('S11'), L('G7'), M('ex-accords'), M('nouveau-monde'), M('tech-arpege-do'), M('canon-pachelbel'), M('berceuse-brahms'), M('douce-nuit')]
     },
     {
       id: 'c5', title: 'Les croches',
       goal: 'Deux notes par temps, et des mains qui ne vont plus à la même vitesse.',
-      items: [M('ex-deux-contre-un'), M('ex-alberti'), M('ex-contretemps'), M('vive-le-vent')]
+      items: [M('ex-deux-contre-un'), M('ex-alberti'), M('ex-contretemps'), M('oh-susanna'), M('vive-le-vent'), M('anges-campagnes')]
     },
     {
       id: 'c6', title: 'Gammes et tonalités',
       goal: 'Le passage du pouce, les touches noires, une première tonalité.',
-      items: [L('G6'), M('tech-gamme-do-miroir'), M('tech-gamme-do'), L('S12'), L('S13'), M('tech-cinq-doigts-sol'), M('tech-gamme-sol'), M('menuet-sol')]
+      items: [L('G6'), M('tech-gamme-do-miroir'), M('tech-gamme-do'), M('cancan'), L('S12'), M('greensleeves'), L('S13'), M('tech-cinq-doigts-sol'), M('tech-gamme-sol'), M('menuet-sol')]
     },
     {
       id: 'c7', title: 'Vers les vrais morceaux',
-      goal: 'Doubles croches, nuances, et deux pages du grand répertoire.',
-      items: [L('S14'), M('tech-hanon-1'), M('prelude-do'), L('S15'), M('lettre-elise')]
+      goal: 'Doubles croches, mesures à la croche, nuances, et de vraies pages du grand répertoire.',
+      items: [L('S14'), M('tech-hanon-1'), M('au-matin'), M('prelude-do'), M('sonate-facile'), L('S15'), M('gymnopedie-1'), M('lettre-elise')]
     }
   ];
 

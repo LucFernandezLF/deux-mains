@@ -35,10 +35,10 @@ function playThrough(session) {
 
 /* ---------- Contenu ---------- */
 
-test('le contenu fourni se compile : 10 exercices, 7 fiches de technique et 10 morceaux', () => {
+test('le contenu fourni se compile : 10 exercices, 7 fiches de technique et 20 morceaux', () => {
   assert.strictEqual(DM.LIBRARY.filter(p => p.kind === 'exercise').length, 10);
   assert.strictEqual(DM.LIBRARY.filter(p => p.kind === 'technique').length, 7);
-  assert.strictEqual(DM.LIBRARY.filter(p => p.kind === 'piece').length, 10);
+  assert.strictEqual(DM.LIBRARY.filter(p => p.kind === 'piece').length, 20);
   assert.strictEqual(new Set(DM.LIBRARY.map(p => p.id)).size, DM.LIBRARY.length, 'identifiants en double');
 });
 
@@ -106,6 +106,47 @@ test('un morceau de 16 mesures se découpe en 4 sections plus le morceau entier'
 test('pas de section finale d\'une seule mesure', () => {
   const secs = DM.sectionsFor({ beatsPerBar: 4, totalBeats: 36 });   // 9 mesures
   assert.deepStrictEqual(secs.map(s => s.key), ['1-4', '5-9', 'all']);
+});
+
+test('une levée reste avec la première section : les suivantes tombent sur les phrases', () => {
+  const secs = DM.sectionsFor(piece('berceuse-brahms'));   // 1 mesure de levée + 16 mesures
+  assert.deepStrictEqual(secs.map(s => s.key), ['1-5', '6-9', '10-13', '14-17', 'all']);
+  assert.deepStrictEqual(DM.sectionsFor(piece('greensleeves')).map(s => s.key).slice(0, 3), ['1-5', '6-9', '10-13']);
+  assert.deepStrictEqual(DM.sectionsFor({ beatsPerBar: 4, totalBeats: 40, pickup: true }).map(s => s.key), ['1-5', '6-10', 'all']);
+  DM.LIBRARY.filter(p => p.pickup).forEach(p => {
+    const first = Math.min.apply(null, p.notes.map(n => n.start));
+    assert(first >= p.beatsPerBar / 2 && first < p.beatsPerBar, p.id + ' est marqué « levée » mais commence au temps ' + (first + 1));
+  });
+});
+
+/* ---------- Aperçu ---------- */
+
+test('l\'aperçu joue tout le morceau à son tempo, en partant de la première note', () => {
+  const p = piece('oh-susanna');                           // 3 temps de silence, puis la levée
+  const plan = DM.listenPlan(p);
+  const spb = 60 / p.bpm;
+  assert.strictEqual(plan.notes.length, p.notes.length);
+  assert.strictEqual(plan.notes[0].at, 0);
+  assert(Math.abs(plan.length - (p.totalBeats - 3) * spb) < 1e-9, 'durée : ' + plan.length);
+  plan.notes.forEach((n, i) => {
+    assert(n.at >= 0 && n.dur > 0 && n.at + n.dur <= plan.length + 1e-9, 'note hors du morceau');
+    assert(i === 0 || n.at >= plan.notes[i - 1].at, 'notes dans le désordre');
+  });
+  // La première mesure pleine : mi à la main droite, accord de do à la gauche, au même instant.
+  const at = plan.notes.filter(n => Math.abs(n.at - spb) < 1e-9);
+  assert.deepStrictEqual(at.map(n => n.midi), [48, 52, 55, 64]);
+  assert(at[3].vel > at[0].vel, 'le chant doit passer au-dessus de l\'accompagnement');
+});
+
+test('l\'aperçu existe pour tout le contenu, et un silence final ne le rallonge pas', () => {
+  DM.LIBRARY.forEach(p => {
+    const plan = DM.listenPlan(p);
+    assert(plan.notes.length === p.notes.length && plan.length > 2, p.id + ' : aperçu vide ou trop court');
+    assert(plan.length <= p.totalBeats * 60 / p.bpm + 1e-9, p.id + ' : aperçu plus long que le morceau');
+  });
+  const c = piece('cancan');                               // finit par une blanche puis deux temps de silence
+  assert(Math.abs(DM.listenPlan(c).length - (c.totalBeats - 2) * 60 / c.bpm) < 1e-9);
+  assert.deepStrictEqual(DM.listenPlan({ bpm: 60, notes: [] }), { notes: [], length: 0 });
 });
 
 /* ---------- Mode attente ---------- */
@@ -1212,6 +1253,54 @@ test('séance : au fil des jours, elle suit le parcours sans jamais proposer un 
   }
   assert(DM.course.current() >= 1, 'après 40 séances complètes, le premier chapitre devrait être derrière');
   assert(DM.LESSONS.filter(l => DM.lessons.done(l.id)).length >= 8, 'trop peu de leçons lues en 40 séances');
+});
+
+/* ---------- Nouveaux morceaux : ce que l'app annonce de la main ---------- */
+
+test('un doigt qui s\'allonge ou un accord qui change de forme n\'est pas annoncé comme un déplacement', () => {
+  const moves = (id, hand) => {
+    const p = piece(id);
+    return DM.hands.shifts(DM.hands.positions(p, hand), hand, 0, p.totalBeats, p.beatsPerBar);
+  };
+  assert.deepStrictEqual(moves('au-matin', 'L'), [], 'le pouce va du sol au la : la main ne bouge pas');
+  assert.deepStrictEqual(moves('au-matin', 'R'), []);
+  assert.deepStrictEqual(moves('berceuse-brahms', 'L'), [], 'do, fa et sol7 se jouent sans déplacer la main');
+  assert.deepStrictEqual(moves('oh-susanna', 'L'), []);
+  assert.deepStrictEqual(moves('claire-fontaine', 'R').concat(moves('claire-fontaine', 'L')), []);
+});
+
+test('les vrais déplacements des nouveaux morceaux sont annoncés au bon endroit', () => {
+  const moves = (id, hand) => {
+    const p = piece(id);
+    return DM.hands.shifts(DM.hands.positions(p, hand), hand, 0, p.totalBeats, p.beatsPerBar)
+      .map(x => x.bar + ' ' + (x.kind === 'deplace' ? x.dir : x.kind));
+  };
+  assert.deepStrictEqual(moves('nouveau-monde', 'R'), ['9 monte', '17 descend']);
+  assert.deepStrictEqual(moves('nouveau-monde', 'L'), ['9 descend', '17 monte']);
+  assert.deepStrictEqual(moves('berceuse-brahms', 'R'), ['5 descend', '8 monte']);
+  // Le Cancan : la gamme de do descendante, où le majeur enjambe le pouce.
+  assert.deepStrictEqual(moves('cancan', 'R').slice(0, 3), ['2 monte', '4 monte', '4 croise']);
+  // La Gymnopédie : le majeur enjambe le pouce une fois, et la main gauche saute à chaque mesure.
+  assert.deepStrictEqual(moves('gymnopedie-1', 'R'), ['7 croise']);
+  assert.strictEqual(moves('gymnopedie-1', 'L').length, 23);
+});
+
+test('une section où une main se tait reste jouable avec l\'autre', () => {
+  const p = piece('gymnopedie-1');                         // quatre mesures de main gauche seule avant le chant
+  const sec = DM.sectionsFor(p)[0];
+  assert.strictEqual(sec.key, '1-4');
+  [true, false].forEach(heard => {
+    const path = DM.pathFor(heard);
+    const ok = DM.progress.avail(p, sec, path);
+    const open = path.filter((st, i) => ok[i]);
+    assert(open.length >= 1, 'aucune étape possible');
+    open.forEach(st => assert(st.hands !== 'R' && !st.duo, 'étape impossible proposée : ' + st.key));
+    assert(open.some(st => st.hands === 'L'), 'la main gauche seule devrait être proposée');
+    const total = DM.progress.section(p, DM.sectionsFor(p), sec, path).total;
+    assert.strictEqual(total, open.length);
+  });
+  const s = new DM.Session(p, { from: sec.from, to: sec.to, hands: 'L', mode: 'follow' });
+  assert(s.steps.length > 0, 'aucune note à jouer');
 });
 
 console.log('\n' + passed + ' tests réussis' + (process.exitCode ? ', des échecs ci-dessus' : ''));

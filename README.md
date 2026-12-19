@@ -7,6 +7,7 @@ Un répétiteur de piano pour apprendre à jouer des deux mains, avec les bons g
 - **Lecteur** : chaque passage se travaille main droite seule, main gauche seule, en duo avec l'app (elle joue l'autre main), puis ensemble de plus en plus vite. Doigtés sur chaque note, position des mains sur le clavier, affichage en notes qui descendent ou en partition.
 - **Sans piano branché**, on joue sur son propre piano en suivant l'écran, puis on s'évalue soi-même. **Piano branché en USB** (MIDI), l'app écoute et corrige.
 - **Solfège** : séries de questions courtes, avec répétition espacée (ce qui est su revient de moins en moins souvent).
+- **Bibliothèque** : vingt morceaux du domaine public, du débutant à l'intermédiaire, dix exercices de coordination et sept fiches de technique. Chaque carte a un bouton pour écouter le morceau avant de l'ouvrir.
 - **Import** d'un fichier MIDI pour travailler le morceau de son choix : l'app propose les doigtés.
 
 C'est une app web sans étape de construction : du HTML, du CSS et du JavaScript servis tels quels. La progression est enregistrée dans le navigateur de l'appareil.
@@ -39,7 +40,7 @@ Logique pure, testée avec Node (`tests/run.js`) :
 - `js/core.js` : noms de notes et utilitaires
 - `js/library.js` : exercices et morceaux, écrits dans une petite notation maison
 - `js/midifile.js` : import de fichiers MIDI
-- `js/engine.js` : déroulé d'une étape (attendre, en rythme, suivre, écouter) et évaluation
+- `js/engine.js` : sections d'un morceau, déroulé d'une étape (attendre, en rythme, suivre, écouter) et évaluation
 - `js/hands.js` : positions des mains, déplacements, doigtés proposés
 - `js/store.js` : progression enregistrée sur l'appareil
 - `js/progress.js` : étapes d'une section et suite du travail
@@ -57,6 +58,7 @@ Interface :
 - `js/staffview.js` : dessin de la partition
 - `js/ui.js` : dialogues, réglages, éléments communs
 - `js/player.js` : lecteur d'un morceau
+- `js/preview.js` : écoute d'un morceau depuis sa carte
 - `js/home.js` : accueil, onglets, import
 - `js/learn.js` : séance du jour, parcours, leçons, questions
 - `js/app.js` : démarrage

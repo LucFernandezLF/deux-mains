@@ -122,9 +122,26 @@ button { cursor: pointer; }
 .card .tag { font-size: 12px; font-weight: 600; color: var(--muted); }
 .card h3 { font-size: 16px; font-weight: 650; line-height: 1.25; }
 .card p { font-size: 13px; color: var(--muted); flex: 1; }
-.card .bar { display: block; height: 4px; border-radius: 2px; background: var(--panel-2); overflow: hidden; margin-top: 10px; }
+.card .foot { display: flex; align-items: flex-end; gap: 12px; margin-top: 8px; }
+.card .prog { flex: 1; min-width: 0; padding-bottom: 2px; }
+.card .bar { display: block; height: 4px; border-radius: 2px; background: var(--panel-2); overflow: hidden; }
 .card .bar i { display: block; height: 100%; border-radius: 2px; background: var(--rh); }
-.card .pct { font-size: 12px; color: var(--muted); margin-top: 5px; }
+.card .pct { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; }
+/* Le bouton d'écoute : un rond qui devient « arrêter », cerclé de l'avancement du morceau. */
+.pv {
+  position: relative; flex: none; width: 42px; height: 42px; margin: 0 -4px -4px 0;
+  display: grid; place-items: center; border-radius: 50%;
+  border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text);
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.pv .ic { position: relative; width: 17px; height: 17px; }
+.pv:hover { border-color: var(--muted); }
+.pv.on {
+  border-color: transparent; color: var(--rh);
+  background: conic-gradient(var(--rh) calc(var(--p, 0) * 1turn), var(--line-2) 0) border-box no-repeat;
+}
+.pv.on::before { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--panel-2); }
+.card:has(.pv:active), .card:has(.del:active) { transform: none; }
 .card.done .bar i { background: var(--ok); }
 .card.done .pct { color: var(--ok); }
 .card.import { border-style: dashed; background: transparent; justify-content: center; color: var(--muted); }

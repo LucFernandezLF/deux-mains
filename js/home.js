@@ -1,4 +1,4 @@
-/* Deux Mains — l'accueil : un en-tête, des onglets, et l'onglet « Morceaux » (bibliothèque et import).
+/* Deux Mains — l'accueil : un en-tête, des onglets, et l'onglet « Morceaux » (bibliothèque, écoute et import).
    Les autres onglets (Aujourd'hui, Parcours, Leçons) s'ajoutent d'eux-mêmes depuis leurs fichiers. */
 (function () {
   'use strict';
@@ -45,7 +45,7 @@
             : '') +
           '<main class="lib" data-tab="' + tab.id + '">' + tab.render() + '</main>' +
         '</div>',
-        { refresh: () => home.show() });
+        { refresh: () => home.show(), leave: () => DM.preview.stop() });
       if (tab.mount) tab.mount($('.lib', ui.app));
     },
 
@@ -66,19 +66,24 @@
       '<span class="tag">' + esc(tag || home.level(p)) + '</span>' +
       '<h3>' + esc(p.title) + '</h3>' +
       '<p>' + esc(sub) + '</p>' +
-      '<span class="bar"><i style="width:' + pc + '%"></i></span>' +
-      '<span class="pct">' + (pc === 100 ? 'Maîtrisé' : pc > 0 ? pc + ' %' : 'À découvrir') + '</span>' +
+      '<div class="foot"><div class="prog">' +
+        '<span class="bar"><i style="width:' + pc + '%"></i></span>' +
+        '<span class="pct">' + (pc === 100 ? 'Maîtrisé' : pc > 0 ? pc + ' %' : 'À découvrir') + '</span>' +
+      '</div>' + DM.preview.button(p) + '</div>' +
       (p.imported ? '<button class="del" data-act="del" data-id="' + esc(p.id) + '" aria-label="Supprimer ' + esc(p.title) + '">' + ic('close') + '</button>' : '') +
       '</div>';
   }
 
   function piecesTab() {
     const all = DM.pieces.all();
-    const pieces = all.filter(p => p.kind === 'piece');
+    // Du plus simple au plus difficile ; à niveau égal, l'ordre du parcours. Les morceaux importés ferment la marche.
+    const rank = p => (p.imported ? 9 : p.level || 1);
+    const pieces = all.filter(p => p.kind === 'piece').sort((a, b) => rank(a) - rank(b));
     const exercises = all.filter(p => p.kind === 'exercise');
     const technique = all.filter(p => p.kind === 'technique');
     return '<section><div class="sec-head"><h2>Morceaux</h2>' +
-        '<p>Chaque morceau se travaille par petites sections : une main, puis l\'autre, puis les deux.</p></div>' +
+        '<p>Chaque morceau se travaille par petites sections : une main, puis l\'autre, puis les deux. ' +
+          'Le bouton rond d\'une carte te le fait écouter.</p></div>' +
         '<div class="grid">' + pieces.map(p => card(p)).join('') +
           '<label class="card import">' + ic('plus') + '<h3>Importer un morceau</h3><p>Ajoute un fichier MIDI (.mid) de ton choix : l\'app propose les doigtés.</p>' +
           '<input type="file" data-act="import" accept=".mid,.midi,audio/midi,audio/x-midi" hidden></label>' +

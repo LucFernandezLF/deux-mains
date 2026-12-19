@@ -37,13 +37,15 @@
   DM.PASS = { wait: 0.9, tempo: 0.8 };
 
   // Découpe un morceau en sections de quatre mesures, plus le morceau entier.
+  // Quand il commence par une levée (une mesure presque vide avant la première vraie mesure), cette mesure
+  // reste avec la première section : les sections suivantes tombent alors sur les phrases.
   DM.sectionsFor = function (piece) {
     const bpb = piece.beatsPerBar;
     const bars = Math.ceil(piece.totalBeats / bpb - 1e-6);
     const out = [];
     if (bars > 6) {
       for (let b = 0; b < bars;) {
-        let e = Math.min(bars, b + 4);
+        let e = Math.min(bars, b + 4 + (b === 0 && piece.pickup ? 1 : 0));
         if (bars - e === 1) e = bars;   // pas de section d'une seule mesure en fin de morceau
         out.push({
           key: (b + 1) + '-' + e,
@@ -56,6 +58,33 @@
     }
     out.push({ key: 'all', label: bars > 6 ? 'Morceau entier' : 'En entier', from: 0, to: piece.totalBeats });
     return out;
+  };
+
+  // L'aperçu d'un morceau : ce que l'on entend quand l'app le joue en entier, à son tempo.
+  // Renvoie { notes: [{ midi, at, dur, vel }], length }, heures et durées en secondes. On part de la première
+  // note (pas du silence d'une levée) et le chant de la main droite passe un peu au-dessus de la gauche.
+  DM.listenPlan = function (piece) {
+    const spb = 60 / piece.bpm;
+    let first = Infinity;
+    let end = 0;
+    let right = false;
+    let left = false;
+    piece.notes.forEach(n => {
+      first = Math.min(first, n.start);
+      end = Math.max(end, n.start + n.dur);
+      if (n.hand === 'R') right = true; else left = true;
+    });
+    if (!piece.notes.length) return { notes: [], length: 0 };
+    const duo = right && left;
+    return {
+      notes: piece.notes.map(n => ({
+        midi: n.midi,
+        at: (n.start - first) * spb,
+        dur: n.dur * spb,
+        vel: !duo ? 0.75 : n.hand === 'R' ? 0.8 : 0.58
+      })).sort((a, b) => a.at - b.at || a.midi - b.midi),
+      length: (end - first) * spb
+    };
   };
 
   // Regroupe les notes qui partent ensemble : un « pas » = ce qu'il faut poser en même temps.

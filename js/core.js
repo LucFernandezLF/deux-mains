@@ -9,7 +9,7 @@
   const BLACK = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0];
 
   // Date de la version en ligne, affichée dans les réglages : à changer à chaque mise en ligne.
-  DM.VERSION = '19 décembre 2026, V2';
+  DM.VERSION = '19 décembre 2026, V3';
 
   // Deux notes dont les départs sont plus proches que ça (en temps) « tombent ensemble ».
   DM.EPS = 0.04;

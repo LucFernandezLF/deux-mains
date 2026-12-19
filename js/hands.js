@@ -249,7 +249,8 @@
   //   pouce   : le pouce passe sous la main (gammes)
   //   croise  : un doigt enjambe le pouce
   //   deplace : toute la main change de place
-  // Un accord qui change de forme sans que la main se déplace n'est pas signalé.
+  // Un accord qui change de forme sans que la main se déplace n'est pas signalé, un doigt qui s'allonge
+  // d'une touche non plus.
   H.shifts = function (segs, hand, from, to, beatsPerBar) {
     const dir = hand === 'R' ? 1 : -1;
     const out = [];
@@ -270,6 +271,12 @@
         if (dl > 0 && dh > 0) way = 1;
         else if (dl < 0 && dh < 0) way = -1;
         else continue;
+        // Un doigt qui garde sa touche ancre la main : elle change de forme, elle ne se déplace pas.
+        const common = [1, 2, 3, 4, 5].filter(f => a.played[f] && b.played[f]);
+        if (common.some(f => a.keys[f] === b.keys[f])) continue;
+        // Une note seule, à une touche de là où ce même doigt jouait : le doigt s'allonge, la main reste.
+        const lone = Object.keys(a.played).length === 1 || Object.keys(b.played).length === 1;
+        if (lone && common.length === 1 && Math.abs(white(b.keys[common[0]]) - white(a.keys[common[0]])) < 2) continue;
         kind = 'deplace';
       }
       out.push({
